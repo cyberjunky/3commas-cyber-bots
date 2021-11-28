@@ -408,8 +408,12 @@ def parse_line(msgline):
                 coin = values[1]
                 base = values[2]
                 trigger = values[3]
-                if trigger in triggers:
+                if trigger.strip() in triggers:
                     return coin, base
+                else:
+                    logger.info(
+                        f"No match for '{trigger.strip()}'"
+                    )
 
     return None, None
 
@@ -465,7 +469,7 @@ else:
         config.getboolean("settings", "debug"),
         config.getboolean("settings", "notifications"),
     )
-    logger.info(f"3Commas bot helper {program}")
+    logger.info(f"3Commas bot helper {program}!")
     logger.info("Started at %s" % time.strftime("%A %H:%M:%S %d-%m-%Y"))
     logger.info(f"Loaded configuration from '{datadir}/{program}.ini'")
 
