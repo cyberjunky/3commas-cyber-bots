@@ -238,10 +238,10 @@ def get_threecommas_deals(botid):
             "limit": 100,
         },
     )
-    if error:
-        logger.error("Fetching deals failed with error: %s" % error)
-    else:
+    if data:
         logger.info("Fetched the deals for this bot OK (%s deals)" % len(data))
+    else:
+        logger.error("Fetching deals failed with error: %s" % error)
 
     return data
 
