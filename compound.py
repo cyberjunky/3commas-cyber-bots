@@ -37,6 +37,7 @@ def load_config():
         "compoundmode": "boso",
         "profittocompound": 1.0,
         "usermaxactivedeals": 5,
+        "usermaxsafetyorders": 5,
         "comment": "put here the name of the bot",
     }
 
@@ -77,6 +78,7 @@ def upgrade_config(thelogger, theapi, cfg):
                         "compoundmode": "boso",
                         "profittocompound": default_profit_percentage,
                         "usermaxactivedeals": int(data["max_active_deals"]) + 5,
+                        "usermaxsafetyorders": int(data["max_safety_orders"]) + 5,                        
                         "comment": data["name"],
                     }
                 else:
@@ -108,8 +110,7 @@ def get_logged_profit_for_bot(bot_id):
 
 
 def update_bot_order_volumes(
-    thebot, new_base_order_volume, new_safety_order_volume, profit_sum, deals_count
-):
+    thebot, new_base_order_volume, new_safety_order_volume, profit_sum, deals_count):
     """Update bot with new order volumes."""
 
     bot_name = thebot["name"]
@@ -203,37 +204,40 @@ def get_bot_values(thebot):
     startbo = 0.0
     startso = 0.0
     startactivedeals = thebot["max_active_deals"]
+    startsafetyorders = thebot["max_safety_orders"]   
     bot_id = thebot["id"]
 
     data = cursor.execute(
-        f"SELECT startbo, startso, startactivedeals FROM bots WHERE botid = {bot_id}"
+        f"SELECT startbo, startso, startactivedeals, startsafetyorders FROM bots WHERE botid = {bot_id}"
     ).fetchone()
     if data:
         # Fetch values from database
         startbo = data[0]
         startso = data[1]
         startactivedeals = data[2]
+        startsafetyorders = data[3]
         logger.info(
-            "Fetched bot start BO, SO values and max. active deals: %s %s %s"
-            % (startbo, startso, startactivedeals)
+            "Fetched bot start BO, SO values, max. active deals and max safety orders: %s %s %s %s "
+            % (startbo, startso, startactivedeals, startsafetyorders)
         )
     else:
         # Store values in database
         startbo = float(thebot["base_order_volume"])
         startso = float(thebot["safety_order_volume"])
         startactivedeals = thebot["max_active_deals"]
+        startsafetyorders = thebot["max_safety_orders"]           
         db.execute(
-            f"INSERT INTO bots (botid, startbo, startso, startactivedeals) "
-            f"VALUES ({bot_id}, {startbo}, {startso}, {startactivedeals})"
+            f"INSERT INTO bots (botid, startbo, startso, startactivedeals, startsafetyorders) "
+            f"VALUES ({bot_id}, {startbo}, {startso}, {startactivedeals}, {startsafetyorders})"
         )
 
         logger.info(
-            "Stored bot start BO, SO values and max. active deals: %s %s %s"
-            % (startbo, startso, startactivedeals)
+            "Stored  bot start BO, SO values, max. active deals and max safety orders: %s %s %s %s "
+            % (startbo, startso, startactivedeals, startsafetyorders)
         )
         db.commit()
 
-    return (startbo, startso, startactivedeals)
+    return (startbo, startso, startactivedeals, startsafetyorders)
 
 
 def update_bot_max_deals(thebot, org_base_order, org_safety_order, new_max_deals):
@@ -299,6 +303,69 @@ def update_bot_max_deals(thebot, org_base_order, org_safety_order, new_max_deals
                 "Error occurred updating bot with new max. deals and BO/SO values"
             )
 
+def update_bot_max_safety_orders(thebot, org_base_order, org_safety_order, new_max_safety_orders):
+    """Update bot with new max safety orders and old bo/so values."""
+
+    bot_name = thebot["name"]
+    base_order_volume = float(thebot["base_order_volume"])
+    safety_order_volume = float(thebot["safety_order_volume"])
+    max_safety_orders = thebot["max_safety_orders"]
+    
+
+    logger.info(
+        "Calculated max. safety orders changed from: %s to %s"
+        % (max_active_deals, new_max_safety_orders)
+    )
+    logger.info(
+        "Calculated BO volume changed from: %s to %s"
+        % (base_order_volume, org_base_order)
+    )
+    logger.info(
+        "Calculated SO volume changed from: %s to %s"
+        % (safety_order_volume, org_safety_order)
+    )
+
+    error, data = api.request(
+        entity="bots",
+        action="update",
+        action_id=str(thebot["id"]),
+        payload={
+            "bot_id": thebot["id"],
+            "name": thebot["name"],
+            "pairs": thebot["pairs"],
+            "base_order_volume": org_base_order,  # original base order volume
+            "safety_order_volume": org_safety_order,  # original safety order volume
+            "take_profit": thebot["take_profit"],
+            "martingale_volume_coefficient": thebot["martingale_volume_coefficient"],
+            "martingale_step_coefficient": thebot["martingale_step_coefficient"],
+            "max_active_deals": thebot["max_active_deals"],
+            "max_safety_orders": new_max_safety_orders,  # new max. safety orders value
+            "safety_order_step_percentage": thebot["safety_order_step_percentage"],
+            "take_profit_type": thebot["take_profit_type"],
+            "strategy_list": thebot["strategy_list"],
+            "active_safety_orders_count": thebot["active_safety_orders_count"],
+        },
+    )
+    if data:
+        rounddigits = get_round_digits(thebot["pairs"][0])
+
+        logger.info(
+            f"Changed max. active safety orders from: %s to %s for bot\n'{bot_name}'\n"
+            f"Changed BO from ${round(base_order_volume, rounddigits)} to "
+            f"${round(org_base_order, rounddigits)}\nChanged SO from "
+            f"${round(safety_order_volume, rounddigits)} to ${round(org_safety_order, rounddigits)}"
+            % (max_safety_orders, new_max_safety_orders)
+        )
+    else:
+        if error and "msg" in error:
+            logger.error(
+                "Error occurred updating bot with new max. safety orders and BO/SO values: %s"
+                % error["msg"]
+            )
+        else:
+            logger.error(
+                "Error occurred updating bot with new max. safety orders and BO/SO values"
+            )
 
 def compound_bot(cfg, thebot):
     """Find profit from deals and calculate new SO and BO values."""
