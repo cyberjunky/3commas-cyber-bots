@@ -89,7 +89,7 @@ def watchlist_deal(thebot, coin, trade):
 
         # We have valid pair for our bot so we trigger an open asap action
         logger.info("Triggering your 3Commas bot for a start deal of '%s'" % pair)
-        trigger_threecommas_bot_deal(logger, api, thebot, pair, len(blacklistfile))
+        trigger_threecommas_bot_deal(logger, api, thebot, pair, (len(blacklistfile) == 0))
     else:
         # Find active deal(s) for this bot so we can close deal(s) for pair
         deals = thebot["active_deals"]
@@ -193,10 +193,10 @@ else:
 # Initialize 3Commas API
 api = init_threecommas_api(config)
 
-# Prefect marketcodes for all bots
+# Prefetch marketcodes for all bots
 marketcodes = prefetch_marketcodes()
 
-# Prefect blacklists
+# Prefetch blacklists
 blacklist = load_blacklist(logger, api, blacklistfile)
 
 # Watchlist telegram trigger
@@ -216,12 +216,18 @@ async def callback(event):
     )
 
     trigger = event.raw_text.splitlines()
+
     if trigger[0] == "BINANCE" or trigger[0] == "FTX" or trigger[0] == "KUCOIN":
         try:
             exchange = trigger[0].replace("\n", "")
             pair = trigger[1].replace("#", "").replace("\n", "")
             base = pair.split("_")[0].replace("#", "").replace("\n", "")
             coin = pair.split("_")[1].replace("\n", "")
+
+            # Fix for future pair format
+            if coin.endswith(base) and len(coin) > len(base):
+                coin = coin.replace(base, "")
+
             trade = trigger[2].replace("\n", "")
             if trade == "LONG" and len(trigger) == 4 and trigger[3] == "CLOSE":
                 trade = "CLOSE"
@@ -251,7 +257,9 @@ async def callback(event):
                 logger.debug("No valid btc-botids configured for '%s', disabled" % base)
                 return
         else:
-            logger.error("Error the base of pair '%s' being '%s' is not supported yet!" % (pair, base))
+            logger.error(
+                "Error the base of pair '%s' being '%s' is not supported yet!" % (pair, base)
+            )
             return
 
         for bot in botids:
