@@ -41,6 +41,21 @@ A script which examins the connected exchanges, bots and deals on your account. 
 [BalanceReport Documentation](https://github.com/cyberjunky/3commas-cyber-bots/wiki/BalanceReport)
 
 
+### AssetFeed Mentions (assetfeed_mentions.py)
+A script which lists the pairs of your 3Commas bot(s) sorted by how often each coin was mentioned on [AssetFeed](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=3commas-cyber-bots), most mentioned first. It only reads from 3Commas and never changes a bot. The list is not a trading signal.
+
+Get an AssetFeed API key and set it in the environment, then run the script once to create `assetfeed_mentions.ini`, fill in your 3Commas key and a `[bot_<id>]` section for each bot, and run it again:
+
+```
+$ export ASSETFEED_API_KEY=your-key
+$ python3 ./assetfeed_mentions.py
+```
+
+Settings: `maxpairs` is how many pairs of each bot are looked up (two requests per coin), `days` is how many days of history are requested for the average shown next to each count (7 by default; 14, 30, 90, 180 or 365 where your key includes them), `timeinterval` is the number of seconds between lists, 0 prints one list and stops. While it keeps running, the numbers of a coin are reused for 24 hours. If the key is not accepted, does not include the requested days or has no requests left, the script says so and prints no list.
+
+The data is daily and arrives late, so the list is for the latest day AssetFeed has, which the output names. Coins are matched by ticker symbol. A coin without a number for that day is listed separately.
+
+
 ## Bot Pair changers
 
 Change pairs of your bot(s) matching configured rankings and/or thresholds.
